@@ -1,0 +1,520 @@
+openapi: 3.0.3
+info:
+  title: Informal Job Opportunities Management API
+  version: 1.0.0
+  description: API for informal job listings and applications.
+servers:
+  - url: http://localhost/informal_api
+    description: XAMPP local development
+tags:
+  - name: Health
+  - name: Authentication
+  - name: Jobs
+  - name: Applications
+paths:
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Check API and database health
+      responses:
+        '200':
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '500':
+          $ref: '#/components/responses/ServerError'
+  /api/auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register a job seeker or employer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '409':
+          description: Email is already registered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/auth/login:
+    post:
+      tags: [Authentication]
+      summary: Authenticate and issue a bearer token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/auth/logout:
+    post:
+      tags: [Authentication]
+      summary: Revoke the current token
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Token revoked
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/jobs:
+    get:
+      tags: [Jobs]
+      summary: List open jobs
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string, maxLength: 100 }
+          description: Search job titles and descriptions
+        - in: query
+          name: location
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string, enum: [open, closed, all], default: open }
+          description: The all option requires an employer or admin token
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - in: query
+          name: offset
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        '200':
+          description: Job results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      jobs:
+                        type: array
+                        items: { $ref: '#/components/schemas/Job' }
+                      pagination:
+                        type: object
+                        properties:
+                          limit: { type: integer }
+                          offset: { type: integer }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags: [Jobs]
+      summary: Create a job
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobRequest'
+      responses:
+        '201':
+          description: Job created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/jobs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Jobs]
+      summary: Get a job
+      responses:
+        '200':
+          description: Job details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Jobs]
+      summary: Partially update a job
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobUpdateRequest'
+      responses:
+        '200':
+          description: Updated job
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    put:
+      tags: [Jobs]
+      summary: Update one or more job fields (same behavior as PATCH)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobUpdateRequest'
+      responses:
+        '200':
+          description: Updated job
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [Jobs]
+      summary: Delete a job
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Job and dependent applications deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/jobs/{id}/applications:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    post:
+      tags: [Applications]
+      summary: Apply for an open job
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cover_letter:
+                  type: string
+                  maxLength: 5000
+      responses:
+        '201':
+          description: Application created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Job is closed or applicant already applied
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/applications:
+    get:
+      tags: [Applications]
+      summary: List applications visible to the authenticated user
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Application list
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/applications/{id}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+    get:
+      tags: [Applications]
+      summary: Get an application
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Application details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApplicationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Applications]
+      summary: Update application status
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [submitted, reviewed, accepted, rejected]
+      responses:
+        '200':
+          description: Updated application
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    put:
+      tags: [Applications]
+      summary: Update application status (same behavior as PATCH)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [submitted, reviewed, accepted, rejected]
+      responses:
+        '200':
+          description: Updated application
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [Applications]
+      summary: Withdraw own application or delete as admin
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Application deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: opaque token
+  parameters:
+    Id:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+  schemas:
+    RegisterRequest:
+      type: object
+      required: [name, email, password]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 12, maxLength: 72 }
+        role: { type: string, enum: [job_seeker, employer], default: job_seeker }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, minLength: 1, maxLength: 72 }
+    JobRequest:
+      type: object
+      required: [title, description, location, employment_type]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 150 }
+        description: { type: string, minLength: 10, maxLength: 10000 }
+        location: { type: string, minLength: 2, maxLength: 150 }
+        employment_type: { type: string, minLength: 2, maxLength: 50 }
+        pay: { type: number, minimum: 0, nullable: true }
+        status: { type: string, enum: [open, closed], default: open }
+    JobUpdateRequest:
+      type: object
+      minProperties: 1
+      properties:
+        title: { type: string, minLength: 3, maxLength: 150 }
+        description: { type: string, minLength: 10, maxLength: 10000 }
+        location: { type: string, minLength: 2, maxLength: 150 }
+        employment_type: { type: string, minLength: 2, maxLength: 50 }
+        pay: { type: number, minimum: 0, nullable: true }
+        status: { type: string, enum: [open, closed] }
+    Job:
+      allOf:
+        - $ref: '#/components/schemas/JobRequest'
+        - type: object
+          properties:
+            id: { type: integer }
+            posted_by: { type: integer }
+            employer_name: { type: string }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+    JobResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            job: { $ref: '#/components/schemas/Job' }
+    UserResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            user:
+              type: object
+              properties:
+                id: { type: integer }
+                name: { type: string }
+                email: { type: string, format: email }
+                role: { type: string }
+                created_at: { type: string, format: date-time }
+    TokenResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            token: { type: string }
+            token_type: { type: string, example: Bearer }
+            expires_in: { type: integer }
+            user: { type: object }
+    ApplicationResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            application:
+              type: object
+              properties:
+                id: { type: integer }
+                job_id: { type: integer }
+                applicant_id: { type: integer }
+                job_title: { type: string }
+                applicant_name: { type: string }
+                cover_letter: { type: string, nullable: true }
+                status: { type: string, enum: [submitted, reviewed, accepted, rejected] }
+                created_at: { type: string, format: date-time }
+                updated_at: { type: string, format: date-time }
+    HealthResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            status: { type: string, example: ok }
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: object }
+  responses:
+    ValidationError:
+      description: Invalid request data
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Missing or invalid authentication token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: User is not authorized to perform the action
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServerError:
+      description: Unexpected server or database error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
