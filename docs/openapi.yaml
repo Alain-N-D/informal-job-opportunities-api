@@ -4,8 +4,12 @@ info:
   version: 1.0.0
   description: API for informal job listings and applications.
 servers:
+  - url: https://informal-job-opportunities-api-production.up.railway.app
+    description: Railway production
   - url: http://localhost/informal_api
     description: XAMPP local development
+  - url: http://127.0.0.1:8000
+    description: PHP built-in local development server
 tags:
   - name: Health
   - name: Authentication

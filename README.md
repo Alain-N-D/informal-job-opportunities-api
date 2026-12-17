@@ -104,7 +104,12 @@ Tokens expire after `TOKEN_TTL_HOURS` (default 24; accepted range 1–720 hours)
 
 ## Endpoint reference
 
-Interactive/importable API definitions are in [`docs/openapi.yaml`](docs/openapi.yaml).
+The OpenAPI definition is in [`docs/openapi.yaml`](docs/openapi.yaml). Swagger UI loads that definition and lets you explore and try the endpoints:
+
+- Local XAMPP: `http://localhost/informal_api/docs/`
+- Railway: `https://informal-job-opportunities-api-production.up.railway.app/docs/`
+
+In Swagger UI, choose a server from the server selector. Use **Try it out** to send a request. To call a protected endpoint, register and log in using the API, then select **Authorize** and enter the returned token. Swagger UI adds the `Bearer` prefix. Do not share screenshots containing passwords or tokens.
 
 | Method | Path | Access | Purpose |
 |---|---|---|---|
@@ -185,7 +190,7 @@ The project includes a Railway-ready [`Dockerfile`](Dockerfile). Railway builds 
 1. **Push the project to GitHub.** Create a private GitHub repository, open this folder in VS Code, initialize Git from Source Control if needed, commit the project files, and push to GitHub. Do not commit `.env`, passwords, or access tokens; the root `.gitignore` excludes local environment and Postman data. Railway deploys from a connected GitHub repository, so the repository must contain the root `Dockerfile`.
 2. **Create a Railway project and deploy the repository.** In Railway, create a project, choose **Deploy from GitHub Repo**, and select the repository. Railway should detect the root `Dockerfile`.
 3. **Add MySQL to the same Railway project.** On the project canvas choose **+ New → Database → MySQL** and wait until it is running. Leave the database private; the API connects over Railway's private network.
-4. **Create the schema.** Use Railway's CLI on your computer: install and log in to `railway`, link the project and environment, then run `railway connect <MySQL service name>` to open its MySQL shell. Paste the contents of `database/schema.sql` into the shell. The schema creates the `informal_jobs` database and its tables. Keep the database credentials private.
+4. **Create the schema.** In Railway, open the MySQL service's **Database → Query** view and create the four tables from `database/schema.sql` in the selected database. This deployment uses Railway's default database, `railway`. The local schema file starts by creating and selecting `informal_jobs`; omit those two database-selection statements when creating tables in Railway's existing `railway` database. Keep database credentials private.
 5. **Configure the API service variables.** In the API service's **Variables** tab, add:
 
    | Variable | Value |
@@ -194,16 +199,12 @@ The project includes a Railway-ready [`Dockerfile`](Dockerfile). Railway builds 
    | `DB_PORT` | `${{MySQL.MYSQLPORT}}` |
    | `DB_USER` | `${{MySQL.MYSQLUSER}}` |
    | `DB_PASSWORD` | `${{MySQL.MYSQLPASSWORD}}` |
-   | `DB_NAME` | `informal_jobs` |
+   | `DB_NAME` | `railway` |
    | `TOKEN_TTL_HOURS` | `24` |
 
    Replace `MySQL` in the references with the exact Railway database service name if you named it differently. Railway resolves these references at runtime; do not make the database publicly accessible just to connect the API.
 6. **Deploy and expose the API.** Apply the staged changes and redeploy. In the API service, open **Settings → Networking → Public Networking → Generate Domain**. Railway provides a public HTTPS domain after deployment succeeds.
-7. **Verify it.** Open `https://<your-generated-domain>/api/health` or send a GET request to that URL in Postman. Expect `200` and `{"data":{"status":"ok"}}`. Then test register, login, create job, and apply using the hosted URL. Update the Postman base URL from the local address to `https://<your-generated-domain>`.
-
-The GitHub repository, Railway account, deployment, and generated domain must be created by the project owner. No production host or deployment credentials are available in this workspace, so a public URL is not claimed here.
-
-The assessment environment does not provide a production host or deployment credentials, so no public deployment URL is claimed here.
+7. **Verify it.** Open `https://informal-job-opportunities-api-production.up.railway.app/api/health` or send a GET request to that URL in Postman. Expect `200` and `{"data":{"status":"ok"}}`. The interactive API documentation is at `https://informal-job-opportunities-api-production.up.railway.app/docs/`. Use the Swagger UI server selector to choose the hosted API or a local server.
 
 ## Presentation and demonstration
 
