@@ -8,6 +8,7 @@ RUN apt-get update \
 
 COPY index.php .htaccess /var/www/html/
 COPY src/ /var/www/html/src/
+COPY docs/ /var/www/html/docs/
 COPY docker/railway-entrypoint.sh /usr/local/bin/railway-entrypoint
 
 RUN chmod +x /usr/local/bin/railway-entrypoint \
